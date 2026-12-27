@@ -1,5 +1,8 @@
 import doctest
+import os
+import shutil
 import sys
+import tempfile
 import unittest
 from contextlib import closing
 
@@ -11,6 +14,7 @@ except ImportError:
     from io import StringIO, BytesIO
 
 import mock
+import reportlab
 
 import mgp2pdf
 
@@ -285,6 +289,29 @@ class TestPresentation(unittest.TestCase):
         p._handleDirectives('%page')
         self.assertRaises(mgp2pdf.MgpSyntaxError, p._handleDirectives,
                           '%deffont "italic" xfont "Sans-regular-i"')
+
+    def test_deffont_tfont(self):
+        # ReportLab ships Vera.ttf. Put it next to the deck under a new name.
+        vera = os.path.join(os.path.dirname(reportlab.__file__), 'fonts', 'Vera.ttf')
+        with tempfile.TemporaryDirectory() as directory:
+            shutil.copyfile(vera, os.path.join(directory, 'Talk-Regular 1.ttf'))
+            p = mgp2pdf.Presentation()
+            p.load(StringIO('%deffont "talk" tfont "Talk-Regular 1.ttf"\n'
+                            '%page\n%font "talk"\nHello\n'), basedir=directory)
+            pdf = BytesIO()
+            p.makePDF(pdf)
+            self.assertIn(b'/FontFile2', pdf.getvalue())
+
+    def test_tfont_directive(self):
+        p = mgp2pdf.Presentation(StringIO('%page\n%tfont "VeraBd.ttf"\nHello\n'))
+        pdf = BytesIO()
+        p.makePDF(pdf)
+        self.assertIn(b'/FontFile2', pdf.getvalue())
+
+    def test_missing_tfont(self):
+        p = mgp2pdf.Presentation()
+        with self.assertRaisesRegex(mgp2pdf.MgpSyntaxError, 'nonexistent-font.ttf'):
+            p._handleDirectives('%deffont "missing" tfont "nonexistent-font.ttf"')
 
     def test_deffont_unsupported_engine(self):
         p = mgp2pdf.Presentation()
