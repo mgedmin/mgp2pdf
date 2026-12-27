@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 
+from reportlab import rl_config
 from reportlab.lib.colors import HexColor, black
 from reportlab.lib.pagesizes import landscape
 from reportlab.lib.units import inch
@@ -758,7 +759,7 @@ class Presentation(object):
             args = self._splitArgs(directive)
             engine = args[0]
             enginefont, = self._parseArgs(args, "s")
-            self.fonts.define(name, engine, enginefont)
+            self.fonts.define(name, engine, enginefont, self.basedir)
 
     def _handleDirective(self, directive):
         """Handle a single directive with arguments."""
@@ -817,6 +818,13 @@ class Presentation(object):
         text.
         """
         name, = self._parseArgs(parts, "s")
+        self.slides[-1].setFont(name)
+
+    def _handleDirective_tfont(self, parts):
+        """Select a TrueType font directly by filename."""
+        filename, = self._parseArgs(parts, "s")
+        name = 'tfont:' + filename
+        self.fonts.define(name, 'tfont', filename, self.basedir)
         self.slides[-1].setFont(name)
 
     def _handleDirective_prefix(self, parts):
@@ -1081,21 +1089,37 @@ class Fonts(object):
         'oblique': 110,
     }
 
-    def define(self, name, engine, enginefontname):
+    def define(self, name, engine, enginefontname, basedir=''):
         """Define a new font.
 
         ``name`` is the name that will be used for this font in the
         presentation text.
 
         ``engine`` is the font engine.  MagicPoint supports several,
-        but mgp2pdf supports only "xfont".
+        but mgp2pdf supports only "xfont" and "tfont".
 
         ``enginefontname`` is the name of the font according to the
         font engine.  For ``xfont`` it can be "family", "family-weight"
         or "family-weight-slant".  Or it can be a fontconfig pattern.
+        For ``tfont`` it is a TrueType filename.
         """
-        if engine != "xfont":
+        if engine == "tfont":
+            # Look beside the presentation before searching ReportLab's fonts.
+            for directory in [basedir, *rl_config.TTFSearchPath]:
+                filename = os.path.join(directory, enginefontname)
+                if os.path.isfile(filename):
+                    break
+            else:
+                raise MgpSyntaxError("TrueType font not found: %s" % enginefontname)
+        elif engine == "xfont":
+            filename = self._match_xfont(enginefontname)
+        else:
             raise NotImplementedError("unsupported font engine %s" % engine)
+        log.debug("Font %s: %s -> %s" % (name, enginefontname, filename))
+        pdfmetrics.registerFont(TTFont(name, filename))
+        pdfmetrics.getFont(name)  # just see if raises
+
+    def _match_xfont(self, enginefontname):
         if '-' in enginefontname and ':' not in enginefontname:
             if enginefontname.count('-') == 1:
                 # family-weight
@@ -1113,9 +1137,7 @@ class Fonts(object):
             stdout=subprocess.PIPE).communicate()[0].strip()
         if not filename:
             sys.exit('Could not find the font file for %s' % enginefontname)
-        log.debug("Font %s: %s -> %s" % (name, enginefontname, filename))
-        pdfmetrics.registerFont(TTFont(name, filename))
-        pdfmetrics.getFont(name)  # just see if raises
+        return filename
 
 
 def setUpLogging(verbose=False):

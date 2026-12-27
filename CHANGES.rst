@@ -4,6 +4,11 @@ Changelog
 0.11.1 (unreleased)
 ~~~~~~~~~~~~~~~~~~~
 
+- Support TrueType font files in ``%deffont "body" tfont "font.ttf"``
+  and ``%tfont "font.ttf"``.  Relative paths are resolved beside the
+  presentation first, then in ReportLab's font directories
+  (`GH #12 <https://github.com/mgedmin/mgp2pdf/issues/12>`_).
+
 - Add support Python 3.14 and 3.15.
 
 - Drop Python 3.7, 3.8, and 3.9 support.

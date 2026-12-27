@@ -22,6 +22,7 @@ Supported:
 - %again
 - %filter/%endfilter
 - %font
+- %tfont (TrueType filename, also supported in %deffont)
 - %include
 
 Partially supported:
@@ -57,7 +58,6 @@ Unsupported:
 - %rcutin (can't animate PDFs anyway)
 - %xfont
 - %vfont
-- %tfont
 - %tmfont
 - %tfont0
 - %psfont
